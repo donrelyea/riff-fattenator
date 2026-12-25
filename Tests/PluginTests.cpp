@@ -4,6 +4,7 @@
 #include "../Source/UserPresets.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 
 namespace
@@ -91,6 +92,26 @@ float stereoDiff (const juce::AudioBuffer<float>& b)
     for (int i = 0; i < b.getNumSamples(); ++i)
         d += std::abs (b.getSample (0, i) - b.getSample (1, i));
     return d / static_cast<float> (std::max (1, b.getNumSamples()));
+}
+
+juce::File chooseSnapshotFile (int argc, char* argv[])
+{
+    if (argc > 1 && juce::String (argv[1]).isNotEmpty())
+        return juce::File (juce::String (argv[1]));
+
+    if (auto* env = std::getenv ("RIFF_FATTENATOR_SNAPSHOT_PATH"))
+    {
+        const juce::String path (env);
+        if (path.isNotEmpty())
+            return juce::File (path);
+    }
+
+    const juce::File artifacts ("/opt/cursor/artifacts");
+    if (artifacts.isDirectory() && artifacts.hasWriteAccess())
+        return artifacts.getChildFile ("riff-fattenator-ui.png");
+
+    return juce::File::getSpecialLocation (juce::File::tempDirectory)
+        .getChildFile ("riff-fattenator-ui.png");
 }
 
 float correlation (const juce::AudioBuffer<float>& b)
@@ -322,9 +343,7 @@ int main (int argc, char* argv[])
         auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
         expect (image.isValid() && image.getWidth() > 0, "UI snapshot valid");
 
-        juce::File out = juce::File ("/opt/cursor/artifacts/riff-fattenator-ui.png");
-        if (argc > 1)
-            out = juce::File (juce::String (argv[1]));
+        juce::File out = chooseSnapshotFile (argc, argv);
         out.getParentDirectory().createDirectory();
         out.deleteFile();
         juce::TemporaryFile temp (out);
@@ -335,11 +354,12 @@ int main (int argc, char* argv[])
             stream.flush();
         }
         expect (temp.overwriteTargetFileWithTemporary(), "moved UI snapshot into place");
+        expect (out.existsAsFile() && out.getSize() > 0, "UI snapshot file exists");
         std::cout << "UI snapshot: " << out.getFullPathName() << std::endl;
 
         auto localCopy = juce::File::getCurrentWorkingDirectory().getChildFile ("riff-fattenator-ui.png");
         localCopy.deleteFile();
-        out.copyFileTo (localCopy);
+        expect (out.copyFileTo (localCopy), "copied UI snapshot to working directory");
     }
 
     proc.releaseResources();
