@@ -1,0 +1,14 @@
+build/
+build-*/
+cmake-build-*/
+.cache/
+.DS_Store
+*.user
+.idea/
+.vscode/
+compile_commands.json
+CMakeUserPresets.json
+*.rfpreset
+riff-fattenator-ui.png
+pluginval_Linux.zip
+pluginval
